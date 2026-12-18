@@ -1,7 +1,24 @@
+import type { SyntheticEvent } from 'react';
 import type { KnobVariant } from './components/Knob';
 
 /** Caminho de um asset em /public/assets (funciona com base './' em WebView). */
 export const asset = (name: string) => `${import.meta.env.BASE_URL}assets/${name}`;
+
+export const DEFAULT_CAB_SRC = asset('cab-clean.png');
+export const DEFAULT_CAB_FRONT_SRC = asset('cab-front.png');
+
+/** Aplica fallback seguro em <img> caso o asset específico ainda não exista. */
+export function onImageFallback(fallbackSrc?: string) {
+  return (e: SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (fallbackSrc && !img.dataset.fallbackApplied) {
+      img.dataset.fallbackApplied = '1';
+      img.src = fallbackSrc;
+      return;
+    }
+    img.style.visibility = 'hidden';
+  };
+}
 
 export type Screen = 'pre' | 'amp' | 'cab' | 'post' | 'eq';
 
@@ -22,11 +39,16 @@ export type AmpControl =
   | { kind: 'knob'; param: string; label: string }
   | { kind: 'switch'; param: string; label: string; options: string[] };
 
+export type AmpKey = 'clean' | 'crunch' | 'night';
+
 export interface AmpSpec {
   id: string;
+  key: AmpKey;
   name: string;
   mode: string;
-  image: string;
+  headSrc: string;
+  cabSrc: string;
+  cabFrontSrc: string;
   variant: KnobVariant;
   ink: string; // cor dos rótulos
   led: string;
@@ -44,25 +66,46 @@ const k = (id: string, param: string, label: string): AmpControl => ({ kind: 'kn
 
 export const AMPS: AmpSpec[] = [
   {
-    id: 'amp1', name: 'Clean', mode: 'Clean', image: 'amp-clean.png', variant: 'silver',
-    ink: '#3a4553', led: '#ff7a59', color: '#8fc4e8', icon: 'drop', from: 30, to: 77, y: 81,
+    id: 'amp1', key: 'clean', name: 'Clean', mode: 'Clean',
+    headSrc: asset('amp-clean.png'), cabSrc: asset('cab-clean.png'), cabFrontSrc: asset('cab-clean-front.png'),
+    variant: 'silver', ink: '#3a4553', led: '#ff7a59', color: '#8fc4e8', icon: 'drop', from: 30, to: 77, y: 81,
     controls: [k('amp1', 'gain', 'GAIN'), k('amp1', 'bass', 'BASS'), k('amp1', 'mid', 'MID'),
       k('amp1', 'treble', 'TREBLE'), k('amp1', 'reverb', 'REVERB'), k('amp1', 'master', 'MASTER')],
   },
   {
-    id: 'amp2', name: 'Crunch', mode: 'Crunch', image: 'amp-crunch.png', variant: 'cream',
-    ink: '#5b4f2e', led: '#ff8a3d', color: '#f1dc8a', icon: 'bolt', from: 30, to: 77, y: 81,
+    id: 'amp2', key: 'crunch', name: 'Crunch', mode: 'Crunch',
+    headSrc: asset('amp-crunch.png'), cabSrc: asset('cab-crunch.png'), cabFrontSrc: asset('cab-crunch-front.png'),
+    variant: 'cream', ink: '#5b4f2e', led: '#ff8a3d', color: '#f1dc8a', icon: 'bolt', from: 30, to: 77, y: 81,
     controls: [k('amp2', 'gain', 'GAIN'),
       { kind: 'switch', param: 'amp2.mode', label: 'CH/MODE', options: ['CH1', 'CH2'] },
       k('amp2', 'bass', 'BASS'), k('amp2', 'mid', 'MID'), k('amp2', 'treble', 'TREBLE'), k('amp2', 'master', 'MASTER')],
   },
   {
-    id: 'amp3', name: 'Night', mode: 'Night / Lead', image: 'amp-night.png', variant: 'black',
-    ink: '#cbc6e8', led: '#b79cff', color: '#b9a7ff', icon: 'moon', from: 29, to: 78, y: 81,
+    id: 'amp3', key: 'night', name: 'Night', mode: 'Night / Lead',
+    headSrc: asset('amp-night.png'), cabSrc: asset('cab-night.png'), cabFrontSrc: asset('cab-night-front.png'),
+    variant: 'black', ink: '#cbc6e8', led: '#b79cff', color: '#b9a7ff', icon: 'moon', from: 29, to: 78, y: 81,
     controls: [k('amp3', 'gain1', 'GAIN 1'), k('amp3', 'gain2', 'GAIN 2'), k('amp3', 'bass', 'BASS'),
       k('amp3', 'mid', 'MID'), k('amp3', 'treble', 'TREBLE'), k('amp3', 'reverb', 'REVERB'), k('amp3', 'master', 'MASTER')],
   },
 ];
+
+export const clampAmpIndex = (index: number) => Math.min(AMPS.length - 1, Math.max(0, Math.round(index)));
+
+export function getActiveAmp(ampSelect: number): AmpSpec {
+  return AMPS[clampAmpIndex(ampSelect)];
+}
+
+/** Resolve o gabinete ativo pelo amp selecionado, respeitando override manual se informado. */
+export function getAmpCab(ampSelect: number, cabOverride?: number | null) {
+  const amp = getActiveAmp(ampSelect);
+  const hasOverride = typeof cabOverride === 'number' && Number.isFinite(cabOverride);
+  const cabOwner = hasOverride ? getActiveAmp(cabOverride) : amp;
+  return {
+    amp,
+    cabSrc: cabOwner.cabSrc || DEFAULT_CAB_SRC,
+    cabFrontSrc: cabOwner.cabFrontSrc || DEFAULT_CAB_FRONT_SRC,
+  };
+}
 
 // ── Pedais ────────────────────────────────────────────────────────
 export interface PedalSpec {

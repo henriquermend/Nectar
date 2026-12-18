@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react';
-import { asset } from '../layout';
+import { DEFAULT_CAB_FRONT_SRC, getAmpCab, onImageFallback } from '../layout';
 import { getParam, resetParam, setParam, useParam } from '../store';
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
@@ -101,11 +101,18 @@ function Readout({ n }: { n: 1 | 2 }) {
 
 export function CabScreen() {
   const box = useRef<HTMLDivElement>(null);
+  const { amp, cabFrontSrc } = getAmpCab(useParam('amp.select'));
   return (
     <div className="cab-screen">
       <div className="cabfront" ref={box}>
-        <img className="cabfront__img" src={asset('cab-front.png')} alt="Gabinete (visão frontal)" draggable={false}
-          onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
+        <img
+          key={cabFrontSrc}
+          className="cabfront__img"
+          src={cabFrontSrc}
+          alt={`Gabinete ${amp.name} (visão frontal)`}
+          draggable={false}
+          onError={onImageFallback(DEFAULT_CAB_FRONT_SRC)}
+        />
         <Cone />
         <Mic n={1} boxRef={box} />
         <Mic n={2} boxRef={box} />
