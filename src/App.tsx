@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { POST_PEDALS, PRE_PEDALS, type Screen } from './layout';
+import { setParam } from './store';
+import { BottomBar } from './components/BottomBar';
+import { SaveAsDialog, SettingsDialog } from './components/Modal';
+import { NavBar, TopBar } from './components/TopBar';
+import { AmpScreen } from './screens/AmpScreen';
+import { CabScreen } from './screens/CabScreen';
+import { EqScreen } from './screens/EqScreen';
+import { PedalScreen } from './screens/PedalScreen';
+
+// Tamanho lógico do plugin; a UI inteira escala para caber na janela.
+const W = 1100;
+const H = 700;
+const fit = () => Math.max(0.3, Math.min(window.innerWidth / W, window.innerHeight / H, 2.5));
+
+function useFit() {
+  const [s, setS] = useState(fit);
+  useEffect(() => {
+    const h = () => setS(fit());
+    window.addEventListener('resize', h);
+    return () => window.removeEventListener('resize', h);
+  }, []);
+  return s;
+}
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('amp');
+  const [modal, setModal] = useState<'saveas' | 'settings' | null>(null);
+  const scale = useFit();
+
+  return (
+    <div className="viewport" onContextMenu={(e) => e.preventDefault()}>
+      <div className="fit" style={{ width: W * scale, height: H * scale }}>
+        <div className="plugin" style={{ width: W, height: H, transform: `scale(${scale})` }}>
+          <NavBar screen={screen} onChange={setScreen} />
+          <TopBar onSaveAs={() => setModal('saveas')} />
+
+          <main className="stage" key={screen}>
+            {screen === 'pre' && <PedalScreen pedals={PRE_PEDALS} />}
+            {screen === 'amp' && <AmpScreen />}
+            {screen === 'cab' && <CabScreen />}
+            {screen === 'post' && <PedalScreen pedals={POST_PEDALS} />}
+            {screen === 'eq' && <EqScreen />}
+          </main>
+
+          <BottomBar
+            onPickAmp={(i) => {
+              setParam('amp.select', i);
+              setScreen('amp');
+            }}
+            onSettings={() => setModal('settings')}
+          />
+
+          {modal === 'saveas' && <SaveAsDialog onClose={() => setModal(null)} />}
+          {modal === 'settings' && <SettingsDialog onClose={() => setModal(null)} />}
+        </div>
+      </div>
+    </div>
+  );
+}
