@@ -11,7 +11,7 @@ Somente frontend, sem DSP. `npm install && npm run dev` (ou `npm run build`, com
 - `src/screens/` — Amp, Pedais (pré/pós), Cab/Mic, EQ.
 - `public/assets/` — PNGs **placeholder** gerados; troque pelos seus (mesmos nomes).
 
-## Assets (troque pelos finais)
+## Assets
 `amp-clean.png`, `amp-crunch.png`, `amp-night.png` (cabeçotes, proporção ~2.3:1) · `cab.png` (gabinete da tela de amp) ·
 `cab-front.png` (visão frontal, proporção 7:6; o cone do alto-falante é desenhado por cima) ·
 `pedal-coconut|yuzu|dragonfruit|cassette|capo|2am.png` (proporção ~215:440).
