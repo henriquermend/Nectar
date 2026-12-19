@@ -82,7 +82,7 @@ const FACTORY: Preset[] = [
     values: {
       'amp.select': 1, 'amp2.gain': 6.5, 'amp2.mode': 1, 'amp2.mid': 6,
       'pedal.yuzu.on': 1, 'pedal.yuzu.gain': 5.5, 'pedal.yuzu.tone': 6,
-      'pedal.capo.on': 1, 'pedal.capo.mix': 3,
+      'pedal.solstice.on': 1, 'pedal.solstice.bloom': 3,
     },
   },
   {
