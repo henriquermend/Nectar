@@ -90,8 +90,10 @@ add({ id: 'cab.mic2.y', label: 'Mic 2 Y', min: 0, max: 1, def: 0.6, decimals: 2 
 // ── EQ gráfico 9 bandas ───────────────────────────────────────────
 export const EQ_FREQS = ['63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
 EQ_FREQS.forEach((f, i) =>
-  add({ id: `eq.band${i}`, label: `EQ ${f}`, min: -12, max: 12, def: 0, unit: 'dB', decimals: 1, signed: true }),
+  add({ id: `eq.band${i}`, label: `EQ ${f}`, min: -12, max: 12, def: 0, unit: 'dB', decimals: 1, signed: true }), 
 );
+add({ id: 'eq.hpf', label: 'HPF', min: 20, max: 500, def: 20, unit: 'Hz', decimals: 0 });
+add({ id: 'eq.lpf', label: 'LPF', min: 2000, max: 20000, def: 20000, unit: 'Hz', decimals: 0 });
 
 export const PARAM_IDS = PARAM_LIST.map((p) => p.id);
 
