@@ -131,8 +131,8 @@ export const PRE_PEDALS: PedalSpec[] = [
 export const POST_PEDALS: PedalSpec[] = [
   { key: 'cassette', name: 'Cassette', kind: 'Chorus / Vibrato Lo-Fi', image: 'pedal-cassette.png', accent: '#bda6e0', ink: '#43286d', led: '#b383ff',
     knobs: [{ param: 'rate', label: 'RATE' }, { param: 'depth', label: 'DEPTH' }, { param: 'warp', label: 'WARP' }] },
-  { key: 'capo', name: 'Capo', kind: 'Pitch / Octaver', image: 'pedal-capo.png', accent: '#e58a5a', ink: '#6e2d0f', led: '#ffa42e',
-    knobs: [{ param: 'voices', label: 'VOICES' }, { param: 'track', label: 'TRACK' }, { param: 'mix', label: 'MIX' }] },
+  { key: 'solstice', name: 'Solstice', kind: 'Swell / Reverse', image: 'pedal-capo.png', accent: '#e58a5a', ink: '#6e2d0f', led: '#ffa42e',
+    knobs: [{ param: 'bloom', label: 'BLOOM' }, { param: 'reverse', label: 'REVERSE' }, { param: 'decay', label: 'DECAY' }] },
   { key: '2am', name: '2AM', kind: 'Delay / Reverb', image: 'pedal-2am.png', accent: '#4b4b8f', ink: '#d7d9ff', led: '#8f8bff',
     knobs: [{ param: 'time', label: 'TIME' }, { param: 'space', label: 'SPACE' }, { param: 'repeat', label: 'REPEAT' }] },
 ];

@@ -162,13 +162,13 @@ ul { list-style: none; }
 /* ── Pedais ──────────────────────────────────────────────────── */
 .pedals { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 58px; padding-bottom: 4px; }
 .pedal-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.pedal { position: relative; width: 215px; aspect-ratio: 215 / 440; border-radius: 14px; background: var(--accent); box-shadow: 0 22px 28px -8px rgba(0,0,0,.75), inset 0 0 0 1px rgba(255,255,255,.14); transition: filter .2s; }
-.pedal__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; pointer-events: none; }
+.pedal { position: relative; width: 215px; aspect-ratio: 215 / 440; border-radius: 14px; background: transparent; box-shadow: none; transition: filter .2s; }
+.pedal__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; pointer-events: none; }
 .pedal.is-off { filter: brightness(.9) saturate(.9); }
 .pedal.is-on { filter: drop-shadow(0 0 14px color-mix(in srgb, var(--led) 22%, transparent)); }
+.pedal .knob__label { display: none; }
 .pedal__kind { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #6f6f78; }
 .pedal__kind b { color: #a9a9b2; font-weight: 700; }
-
 /* ── Cab / Mic ───────────────────────────────────────────────── */
 .cab-screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .cabfront { position: relative; width: 470px; aspect-ratio: 7 / 6; border-radius: 10px; box-shadow: 0 22px 34px -10px rgba(0,0,0,.7); background: #3b3f46; }
