@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 
+#include "AmpHead.h"
 #include "Chorus.h"
 #include "Delay.h"
 #include "Eq.h"
@@ -25,6 +26,17 @@ struct Params {
     bool fuzzEnabled = false;
     float fuzzGain = 8.0f;
     float fuzzMix = 1.0f;
+
+    // Cabeçote (Clean / Crunch / Night)
+    bool ampEnabled = true;
+    AmpModel ampModel = AmpModel::Clean;
+    float ampGain = 5.0f;
+    float ampGain2 = 5.0f;
+    int ampMode = 0;
+    float ampBass = 5.0f;
+    float ampMid = 5.0f;
+    float ampTreble = 5.0f;
+    float ampMaster = 5.0f;
 
     // Modulação, tempo e ambiência
     bool chorusEnabled = false;
@@ -56,23 +68,42 @@ public:
 
         overdrive_.prepare(sr_, oversamplingFactor);
         fuzz_.prepare(sr_, oversamplingFactor);
+        amp_.prepare(sr_, oversamplingFactor);
         osFactor_ = overdrive_.oversamplingFactor();
         chorus_.prepare(sr_, maxChorusSec);
         delay_.prepare(sr_, maxDelaySec);
         solstice_.prepare(sr_);
         eq_.prepare(sr_);
+
+        switchFadeTotal_ = std::max(1, static_cast<int>(sr_ * 0.005)); // crossfade curto de 5 ms
+        switchFadeRemaining_ = 0;
+        prevAmpOut_ = 0.0f;
     }
 
     int oversamplingFactor() const { return osFactor_; }
-    int latencySamples() const { return std::max(overdrive_.latencySamples(), fuzz_.latencySamples()); }
+    int latencySamples() const {
+        return std::max({overdrive_.latencySamples(), fuzz_.latencySamples(), amp_.latencySamples()});
+    }
+
+    void setAmpModel(AmpModel model) {
+        if (amp_.model() == model) return;
+        amp_.setModel(model);
+        switchFadeRemaining_ = switchFadeTotal_;
+    }
+
+    void setAmpModel(int index) { setAmpModel(ampModelFromIndex(index)); }
+    AmpModel ampModel() const { return amp_.model(); }
 
     void reset() {
         overdrive_.reset();
         fuzz_.reset();
+        amp_.reset();
         chorus_.reset();
         delay_.reset();
         solstice_.reset();
         eq_.reset();
+        switchFadeRemaining_ = 0;
+        prevAmpOut_ = 0.0f;
     }
 
     float processSample(float x, const Params& p) {
@@ -94,7 +125,32 @@ public:
             s = fuzz_.processSample(s);
         }
 
-        // 2. Modulação e tempo
+        // 2. Cabeçote ativo (com crossfade curto anti-clique na troca)
+        if (p.ampEnabled) {
+            if (p.ampModel != amp_.model()) {
+                setAmpModel(p.ampModel);
+            }
+            amp_.gain = p.ampGain;
+            amp_.gain2 = p.ampGain2;
+            amp_.mode = p.ampMode;
+            amp_.bass = p.ampBass;
+            amp_.mid = p.ampMid;
+            amp_.treble = p.ampTreble;
+            amp_.master = p.ampMaster;
+
+            float ampOut = amp_.processSample(s);
+            if (switchFadeRemaining_ > 0) {
+                const float alpha = 1.0f - static_cast<float>(switchFadeRemaining_) / static_cast<float>(switchFadeTotal_);
+                ampOut = prevAmpOut_ * (1.0f - alpha) + ampOut * alpha;
+                --switchFadeRemaining_;
+            }
+            prevAmpOut_ = ampOut;
+            s = ampOut;
+        } else {
+            prevAmpOut_ = s;
+        }
+
+        // 3. Modulação e tempo
         if (p.chorusEnabled) {
             chorus_.rateHz = p.chorusRateHz;
             chorus_.depthMs = p.chorusDepthMs;
@@ -134,8 +190,13 @@ private:
 
     Overdrive overdrive_;
     Fuzz fuzz_;
+    AmpHead amp_;
     Chorus chorus_;
     Delay delay_;
     Solstice solstice_;
     Eq eq_;
+
+    int switchFadeTotal_ = 240;
+    int switchFadeRemaining_ = 0;
+    float prevAmpOut_ = 0.0f;
 };
