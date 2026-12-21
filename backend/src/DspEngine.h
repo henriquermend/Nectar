@@ -4,11 +4,11 @@
 #include <cmath>
 
 #include "Chorus.h"
-#include "DcBlocker.h"
 #include "Delay.h"
+#include "Eq.h"
 #include "Fuzz.h"
 #include "Overdrive.h"
-#include "Solstice.h"
+#include "Reverb.h"
 
 struct Params {
     float inputGain = 1.0f;
@@ -59,9 +59,7 @@ public:
         chorus_.prepare(sr_, maxChorusSec);
         delay_.prepare(sr_, maxDelaySec);
         solstice_.prepare(sr_);
-        outDc_.reset();
-
-        hpPrevIn_ = hpState_ = lpState_ = 0.0f;
+        eq_.prepare(sr_);
     }
 
     void reset() {
@@ -70,8 +68,7 @@ public:
         chorus_.reset();
         delay_.reset();
         solstice_.reset();
-        outDc_.reset();
-        hpPrevIn_ = hpState_ = lpState_ = 0.0f;
+        eq_.reset();
     }
 
     float processSample(float x, const Params& p) {
@@ -117,20 +114,11 @@ public:
             s = solstice_.processSample(s);
         }
 
-        // 4. HPF / LPF de 1ª ordem + limpeza final de DC
-        if (p.hpfHz > 0.0f) {
-            const float a = coeffFromCutoff(p.hpfHz);
-            hpState_ = a * (hpState_ + s - hpPrevIn_);
-            hpPrevIn_ = s;
-            s = hpState_;
-        }
-        if (p.lpfHz > 0.0f) {
-            const float a = 1.0f - coeffFromCutoff(p.lpfHz);
-            lpState_ += a * (s - lpState_);
-            s = lpState_;
-        }
-
-        s = outDc_.processSample(s) * p.outputGain;
+        // 4. Filtros e EQ
+        eq_.hpfHz = p.hpfHz;
+        eq_.lpfHz = p.lpfHz;
+        eq_.bandDb = p.eqDb;
+        s = eq_.processSample(s) * p.outputGain;
 
         const float m = std::clamp(p.mix, 0.0f, 1.0f);
         return x * (1.0f - m) + s * m;
@@ -144,18 +132,5 @@ private:
     Chorus chorus_;
     Delay delay_;
     Solstice solstice_;
-    DcBlocker outDc_;
-
-    float hpPrevIn_ = 0.0f;
-    float hpState_ = 0.0f;
-    float lpState_ = 0.0f;
-
-    float coeffFromCutoff(float hz) const {
-        const float twoPi = 6.28318530718f;
-        const float maxHz = static_cast<float>(sr_) * 0.45f;
-        const float safeHz = std::clamp(hz, 10.0f, maxHz);
-        const float rc = 1.0f / (twoPi * safeHz);
-        const float dt = 1.0f / static_cast<float>(sr_);
-        return rc / (rc + dt);
-    }
+    Eq eq_;
 };
