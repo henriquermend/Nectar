@@ -7,6 +7,8 @@
 
 namespace {
 
+constexpr double kSmoothSeconds = 0.02;
+
 std::unique_ptr<juce::AudioParameterFloat> makeFloatParam(
     const juce::String& id, const juce::String& name,
     float minVal, float maxVal, float defaultVal, float step = 0.0f) {
@@ -29,6 +31,18 @@ std::unique_ptr<juce::AudioParameterBool> makeSwitch(
 
 float dbToLinear(float db) {
     return std::pow(10.0f, db * 0.05f);
+}
+
+inline float sanitizeSample(float s) {
+    return std::isfinite(s) ? s : 0.0f;
+}
+
+inline void setSmoothTarget(juce::SmoothedValue<float>& sv, float target, bool snap) {
+    if (snap) {
+        sv.setCurrentAndTargetValue(target);
+    } else {
+        sv.setTargetValue(target);
+    }
 }
 
 } // namespace
@@ -187,82 +201,139 @@ void NectarAudioProcessor::cacheParameterPointers() {
     }
 }
 
-void NectarAudioProcessor::updateParamsFromAPVTS() {
+void NectarAudioProcessor::updateTargetsFromAPVTS(bool snapToTarget) {
     auto load = [](const std::atomic<float>* p, float fallback) {
         return p ? p->load(std::memory_order_relaxed) : fallback;
     };
 
-    params_.inputGain = dbToLinear(load(ptrs_.inputGainDb, 0.0f));
-    params_.outputGain = dbToLinear(load(ptrs_.outputGainDb, 0.0f));
+    setSmoothTarget(smooth_.inputGain, dbToLinear(load(ptrs_.inputGainDb, 0.0f)), snapToTarget);
+    setSmoothTarget(smooth_.outputGain, dbToLinear(load(ptrs_.outputGainDb, 0.0f)), snapToTarget);
 
     const int ampIdx = static_cast<int>(std::lround(load(ptrs_.ampSelect, 0.0f)));
     params_.ampModel = ampModelFromIndex(ampIdx);
     if (params_.ampModel == AmpModel::Clean) {
-        params_.ampGain = load(ptrs_.amp1Gain, 5.0f);
-        params_.ampBass = load(ptrs_.amp1Bass, 5.0f);
-        params_.ampMid = load(ptrs_.amp1Mid, 5.0f);
-        params_.ampTreble = load(ptrs_.amp1Treble, 5.0f);
-        params_.ampMaster = load(ptrs_.amp1Master, 5.0f);
+        setSmoothTarget(smooth_.ampGain, load(ptrs_.amp1Gain, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampGain2, 5.0f, snapToTarget);
+        setSmoothTarget(smooth_.ampBass, load(ptrs_.amp1Bass, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampMid, load(ptrs_.amp1Mid, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampTreble, load(ptrs_.amp1Treble, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampMaster, load(ptrs_.amp1Master, 5.0f), snapToTarget);
     } else if (params_.ampModel == AmpModel::Crunch) {
-        params_.ampGain = load(ptrs_.amp2Gain, 5.0f);
+        setSmoothTarget(smooth_.ampGain, load(ptrs_.amp2Gain, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampGain2, 5.0f, snapToTarget);
         params_.ampMode = load(ptrs_.amp2Mode, 0.0f) > 0.5f ? 1 : 0;
-        params_.ampBass = load(ptrs_.amp2Bass, 5.0f);
-        params_.ampMid = load(ptrs_.amp2Mid, 5.0f);
-        params_.ampTreble = load(ptrs_.amp2Treble, 5.0f);
-        params_.ampMaster = load(ptrs_.amp2Master, 5.0f);
+        setSmoothTarget(smooth_.ampBass, load(ptrs_.amp2Bass, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampMid, load(ptrs_.amp2Mid, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampTreble, load(ptrs_.amp2Treble, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampMaster, load(ptrs_.amp2Master, 5.0f), snapToTarget);
     } else {
-        params_.ampGain = load(ptrs_.amp3Gain1, 5.0f);
-        params_.ampGain2 = load(ptrs_.amp3Gain2, 5.0f);
-        params_.ampBass = load(ptrs_.amp3Bass, 5.0f);
-        params_.ampMid = load(ptrs_.amp3Mid, 5.0f);
-        params_.ampTreble = load(ptrs_.amp3Treble, 5.0f);
-        params_.ampMaster = load(ptrs_.amp3Master, 5.0f);
+        setSmoothTarget(smooth_.ampGain, load(ptrs_.amp3Gain1, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampGain2, load(ptrs_.amp3Gain2, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampBass, load(ptrs_.amp3Bass, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampMid, load(ptrs_.amp3Mid, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampTreble, load(ptrs_.amp3Treble, 5.0f), snapToTarget);
+        setSmoothTarget(smooth_.ampMaster, load(ptrs_.amp3Master, 5.0f), snapToTarget);
     }
 
     // Overdrive (Yuzu)
     params_.overdriveEnabled = load(ptrs_.odOn, 0.0f) > 0.5f;
-    params_.drive = 1.0f + load(ptrs_.odGain, 5.0f) * 0.6f;
-    params_.tone = load(ptrs_.odTone, 5.0f) * 0.1f;
-    params_.overdriveMix = load(ptrs_.odVol, 5.0f) * 0.1f;
+    setSmoothTarget(smooth_.odDrive, 1.0f + load(ptrs_.odGain, 5.0f) * 0.6f, snapToTarget);
+    setSmoothTarget(smooth_.odTone, load(ptrs_.odTone, 5.0f) * 0.1f, snapToTarget);
+    setSmoothTarget(smooth_.odMix, load(ptrs_.odVol, 5.0f) * 0.1f, snapToTarget);
 
     // Fuzz (Dragon Fruit)
     params_.fuzzEnabled = load(ptrs_.fuzzOn, 0.0f) > 0.5f;
-    params_.fuzzGain = 1.0f + load(ptrs_.fuzzDrive, 5.0f) * 1.4f;
-    params_.fuzzMix = load(ptrs_.fuzzOut, 5.0f) * 0.1f;
+    setSmoothTarget(smooth_.fuzzGain, 1.0f + load(ptrs_.fuzzDrive, 5.0f) * 1.4f, snapToTarget);
+    setSmoothTarget(smooth_.fuzzMix, load(ptrs_.fuzzOut, 5.0f) * 0.1f, snapToTarget);
 
     // Chorus (Cassette)
     params_.chorusEnabled = load(ptrs_.chorusOn, 0.0f) > 0.5f;
     params_.chorusRateHz = 0.1f + load(ptrs_.chorusRate, 5.0f) * 0.3f;
     params_.chorusDepthMs = load(ptrs_.chorusDepth, 5.0f) * 0.8f;
-    params_.chorusMix = load(ptrs_.chorusWarp, 3.0f) * 0.1f;
+    setSmoothTarget(smooth_.chorusMix, load(ptrs_.chorusWarp, 3.0f) * 0.1f, snapToTarget);
 
     // Delay (2AM)
     params_.delayEnabled = load(ptrs_.delayOn, 0.0f) > 0.5f;
     params_.delayMs = 40.0f + load(ptrs_.delayTime, 5.0f) * 80.0f;
-    params_.delayMix = load(ptrs_.delaySpace, 5.0f) * 0.08f;
     params_.delayFeedback = load(ptrs_.delayRepeat, 5.0f) * 0.085f;
+    setSmoothTarget(smooth_.delayMix, load(ptrs_.delaySpace, 5.0f) * 0.08f, snapToTarget);
 
     // Reverb (Solstice)
     params_.solsticeEnabled = load(ptrs_.solsticeOn, 0.0f) > 0.5f;
-    params_.solsticeMix = load(ptrs_.solsticeBloom, 5.0f) * 0.08f;
     params_.solsticeDamping = load(ptrs_.solsticeReverse, 5.0f) * 0.08f;
     params_.solsticeDecay = 0.2f + load(ptrs_.solsticeDecay, 5.0f) * 0.072f;
+    setSmoothTarget(smooth_.solsticeMix, load(ptrs_.solsticeBloom, 5.0f) * 0.08f, snapToTarget);
 
     // EQ
     const float hpf = load(ptrs_.eqHpf, 20.0f);
     const float lpf = load(ptrs_.eqLpf, 20000.0f);
-    params_.hpfHz = (hpf <= 20.5f) ? 0.0f : hpf;
-    params_.lpfHz = (lpf >= 19950.0f) ? 0.0f : lpf;
+    setSmoothTarget(smooth_.eqHpf, (hpf <= 20.5f) ? 0.0f : hpf, snapToTarget);
+    setSmoothTarget(smooth_.eqLpf, (lpf >= 19950.0f) ? 0.0f : lpf, snapToTarget);
+    for (size_t i = 0; i < smooth_.eqBands.size(); ++i) {
+        setSmoothTarget(smooth_.eqBands[i], load(ptrs_.eqBands[i], 0.0f), snapToTarget);
+    }
+}
+
+void NectarAudioProcessor::stepSmoothedParams() {
+    params_.inputGain = smooth_.inputGain.getNextValue();
+    params_.outputGain = smooth_.outputGain.getNextValue();
+
+    params_.ampGain = smooth_.ampGain.getNextValue();
+    params_.ampGain2 = smooth_.ampGain2.getNextValue();
+    params_.ampBass = smooth_.ampBass.getNextValue();
+    params_.ampMid = smooth_.ampMid.getNextValue();
+    params_.ampTreble = smooth_.ampTreble.getNextValue();
+    params_.ampMaster = smooth_.ampMaster.getNextValue();
+
+    params_.drive = smooth_.odDrive.getNextValue();
+    params_.tone = smooth_.odTone.getNextValue();
+    params_.overdriveMix = smooth_.odMix.getNextValue();
+
+    params_.fuzzGain = smooth_.fuzzGain.getNextValue();
+    params_.fuzzMix = smooth_.fuzzMix.getNextValue();
+
+    params_.chorusMix = smooth_.chorusMix.getNextValue();
+    params_.delayMix = smooth_.delayMix.getNextValue();
+    params_.solsticeMix = smooth_.solsticeMix.getNextValue();
+
+    params_.hpfHz = smooth_.eqHpf.getNextValue();
+    params_.lpfHz = smooth_.eqLpf.getNextValue();
     for (size_t i = 0; i < params_.eqDb.size(); ++i) {
-        params_.eqDb[i] = load(ptrs_.eqBands[i], 0.0f);
+        params_.eqDb[i] = smooth_.eqBands[i].getNextValue();
     }
 }
 
 void NectarAudioProcessor::prepareToPlay(double sampleRate, int /*samplesPerBlock*/) {
+    const double sr = sampleRate > 0.0 ? sampleRate : 48000.0;
     for (auto& eng : engines_) {
-        eng.prepare(sampleRate);
+        eng.prepare(sr);
     }
     setLatencySamples(engines_[0].latencySamples());
+
+    smooth_.inputGain.reset(sr, kSmoothSeconds);
+    smooth_.outputGain.reset(sr, kSmoothSeconds);
+    smooth_.ampGain.reset(sr, kSmoothSeconds);
+    smooth_.ampGain2.reset(sr, kSmoothSeconds);
+    smooth_.ampBass.reset(sr, kSmoothSeconds);
+    smooth_.ampMid.reset(sr, kSmoothSeconds);
+    smooth_.ampTreble.reset(sr, kSmoothSeconds);
+    smooth_.ampMaster.reset(sr, kSmoothSeconds);
+    smooth_.odDrive.reset(sr, kSmoothSeconds);
+    smooth_.odTone.reset(sr, kSmoothSeconds);
+    smooth_.odMix.reset(sr, kSmoothSeconds);
+    smooth_.fuzzGain.reset(sr, kSmoothSeconds);
+    smooth_.fuzzMix.reset(sr, kSmoothSeconds);
+    smooth_.chorusMix.reset(sr, kSmoothSeconds);
+    smooth_.delayMix.reset(sr, kSmoothSeconds);
+    smooth_.solsticeMix.reset(sr, kSmoothSeconds);
+    smooth_.eqHpf.reset(sr, kSmoothSeconds);
+    smooth_.eqLpf.reset(sr, kSmoothSeconds);
+    for (auto& b : smooth_.eqBands) {
+        b.reset(sr, kSmoothSeconds);
+    }
+
+    updateTargetsFromAPVTS(true);
+    stepSmoothedParams();
 }
 
 void NectarAudioProcessor::releaseResources() {
@@ -283,7 +354,7 @@ bool NectarAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) co
 void NectarAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& /*midiMessages*/) {
     juce::ScopedNoDenormals noDenormals;
 
-    updateParamsFromAPVTS();
+    updateTargetsFromAPVTS(false);
 
     const int totalInputChannels = getTotalNumInputChannels();
     const int totalOutputChannels = getTotalNumOutputChannels();
@@ -294,11 +365,13 @@ void NectarAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     }
 
     const int activeChannels = std::min(totalInputChannels, static_cast<int>(engines_.size()));
-    for (int ch = 0; ch < activeChannels; ++ch) {
-        float* channelData = buffer.getWritePointer(ch);
-        auto& eng = engines_[static_cast<size_t>(ch)];
-        for (int i = 0; i < numSamples; ++i) {
-            channelData[i] = eng.processSample(channelData[i], params_);
+    for (int i = 0; i < numSamples; ++i) {
+        stepSmoothedParams();
+        for (int ch = 0; ch < activeChannels; ++ch) {
+            float* channelData = buffer.getWritePointer(ch);
+            const float inSample = sanitizeSample(channelData[i]);
+            const float outSample = engines_[static_cast<size_t>(ch)].processSample(inSample, params_);
+            channelData[i] = sanitizeSample(outSample);
         }
     }
 }

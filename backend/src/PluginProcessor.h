@@ -93,11 +93,40 @@ private:
         std::array<std::atomic<float>*, 9> eqBands{};
     };
 
+    struct SmoothedParams {
+        juce::SmoothedValue<float> inputGain{1.0f};
+        juce::SmoothedValue<float> outputGain{1.0f};
+
+        juce::SmoothedValue<float> ampGain{5.0f};
+        juce::SmoothedValue<float> ampGain2{5.0f};
+        juce::SmoothedValue<float> ampBass{5.0f};
+        juce::SmoothedValue<float> ampMid{5.0f};
+        juce::SmoothedValue<float> ampTreble{5.0f};
+        juce::SmoothedValue<float> ampMaster{5.0f};
+
+        juce::SmoothedValue<float> odDrive{2.5f};
+        juce::SmoothedValue<float> odTone{0.25f};
+        juce::SmoothedValue<float> odMix{0.5f};
+
+        juce::SmoothedValue<float> fuzzGain{8.0f};
+        juce::SmoothedValue<float> fuzzMix{0.5f};
+
+        juce::SmoothedValue<float> chorusMix{0.3f};
+        juce::SmoothedValue<float> delayMix{0.4f};
+        juce::SmoothedValue<float> solsticeMix{0.4f};
+
+        juce::SmoothedValue<float> eqHpf{0.0f};
+        juce::SmoothedValue<float> eqLpf{0.0f};
+        std::array<juce::SmoothedValue<float>, 9> eqBands{};
+    };
+
     void cacheParameterPointers();
-    void updateParamsFromAPVTS();
+    void updateTargetsFromAPVTS(bool snapToTarget);
+    void stepSmoothedParams();
 
     juce::AudioProcessorValueTreeState apvts_;
     ParamPtrs ptrs_;
+    SmoothedParams smooth_;
     std::array<DspEngine, 2> engines_;
     Params params_;
 
