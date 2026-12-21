@@ -66,10 +66,14 @@ if(NECTAR_BUILD_PLUGIN)
             ${NECTAR_DSP_HEADERS}
     )
 
+    set(NECTAR_WEBVIEW2_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview2")
+
     target_include_directories(Nectar
         PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/src"
             "${CMAKE_CURRENT_SOURCE_DIR}/src/dsp"
+        PUBLIC
+            $<$<BOOL:${WIN32}>:${NECTAR_WEBVIEW2_DIR}/build/native/include>
     )
 
     set(NECTAR_FRONTEND_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../frontend/dist")
@@ -95,6 +99,7 @@ if(NECTAR_BUILD_PLUGIN)
             juce::juce_audio_utils
             $<$<BOOL:${NECTAR_HAS_WEB_ASSETS}>:NectarWebAssets>
         PUBLIC
+            $<$<BOOL:${WIN32}>:${NECTAR_WEBVIEW2_DIR}/build/native/x64/WebView2LoaderStatic.lib>
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags

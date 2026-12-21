@@ -1,5 +1,4 @@
 #include "PluginEditor.h"
-#include <cstdlib>
 
 #if NECTAR_HAS_WEB_ASSETS
 #include "BinaryData.h"
@@ -42,8 +41,9 @@ NectarAudioProcessorEditor::NectarAudioProcessorEditor(NectarAudioProcessor& pro
     setSize(1100, 700);
     setResizable(true, true);
 
-    if (const char* devUrl = std::getenv("NECTAR_DEV_URL"); devUrl != nullptr && *devUrl != '\0') {
-        webView_->goToURL(juce::String(devUrl));
+    const juce::String devUrl = juce::SystemStats::getEnvironmentVariable("NECTAR_DEV_URL", {});
+    if (devUrl.isNotEmpty()) {
+        webView_->goToURL(devUrl);
     } else {
         webView_->goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
     }
