@@ -45,10 +45,7 @@ export default function App() {
           </main>
 
           <BottomBar
-            onPickAmp={(i) => {
-              setParam('amp.select', i);
-              setScreen('amp');
-            }}
+            onPickAmp={(i) => setParam('amp.select', i)}
             onSettings={() => setModal('settings')}
           />
 

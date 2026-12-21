@@ -3,17 +3,13 @@ import { Knob } from '../components/Knob';
 import { EQ_FREQS, PARAMS, formatValue } from '../params';
 import { getParam, resetParam, setParam, useParam } from '../store';
 
-const H = 300; // altura da escala lateral
-const PAD = 14;
 const COLORS = ['#a9d6e5', '#b5e2c9', '#e4e3a0', '#f5d0a0', '#f2b8b0', '#f2a8c8', '#d4b3e8', '#b7b6f0', '#a8c4f2'];
-const DB_TICKS = [12, 6, 0, -6, -12];
 const EQ_RACKS: Record<number, string> = {
   0: 'eq-rack-clean.png',
   1: 'eq-rack-crunch.png',
   2: 'eq-rack-night.png',
 };
 
-const yOf = (db: number) => PAD + (1 - (db + 12) / 24) * (H - 2 * PAD);
 const pctOf = (db: number) => (1 - (db + 12) / 24) * 100;
 
 function EqSlider({ i }: { i: number }) {
@@ -26,7 +22,7 @@ function EqSlider({ i }: { i: number }) {
     const r = ref.current!.getBoundingClientRect();
     const ratio = (e.clientY - r.top) / r.height;
     let db = (1 - ratio) * 24 - 12;
-    if (Math.abs(db) < 0.35) db = 0; // imã no zero
+    if (Math.abs(db) < 0.35) db = 0;
     setParam(id, db);
   };
 
@@ -40,7 +36,6 @@ function EqSlider({ i }: { i: number }) {
   };
 
   const yPct = pctOf(v);
-  const y0Pct = 50;
 
   return (
     <div
@@ -67,14 +62,21 @@ function EqSlider({ i }: { i: number }) {
       onDoubleClick={() => resetParam(id)}
       onKeyDown={onKey}
     >
-      <span className="eqs__track" style={{ top: '0%', bottom: '0%' }} />
-      <span
-        className="eqs__fill"
-        style={{ top: `${Math.min(yPct, y0Pct)}%`, height: `${Math.abs(yPct - y0Pct)}%` }}
-      />
       <span className="eqs__thumb" style={{ top: `${yPct}%` }} />
     </div>
   );
+}
+
+function FilterReadout({ id, fallback }: { id: string; fallback: string }) {
+  const v = useParam(id);
+  const text = PARAMS[id] ? formatValue(PARAMS[id], v) : fallback;
+  return <span className="eq__filter-val">{v <= 0 ? 'OFF' : text}</span>;
+}
+
+function BandDb({ i }: { i: number }) {
+  const v = useParam(`eq.band${i}`);
+  const label = Math.abs(v) < 0.05 ? '0.0 dB' : `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`;
+  return <span>{label}</span>;
 }
 
 export function EqScreen() {
@@ -92,14 +94,8 @@ export function EqScreen() {
           FLAT
         </button>
       </div>
-      <div className="eq__panel">
-        <div className="eq__scale" style={{ height: H }}>
-          {DB_TICKS.map((t) => (
-            <span key={t} style={{ top: yOf(t) }}>
-              {t > 0 ? `+${t}` : t}
-            </span>
-          ))}
-        </div>
+
+      <div className="eq__panel eq__panel--clean">
         <div className="eq__rack-wrap">
           <img
             className="eq__rack-img"
@@ -108,37 +104,44 @@ export function EqScreen() {
             aria-hidden
             draggable={false}
           />
-          <div className="eq__rack-knob eq__rack-knob--left">
-            <Knob id="eq.hpf" />
-          </div>
-          <div className="eq__plot eq__plot--rack">
-            <div className="eq__cols">
-              {EQ_FREQS.map((_, i) => (
-                <EqSlider key={i} i={i} />
+
+          <div className="eq__overlay">
+            <div className="eq__top-readouts">
+              <FilterReadout id="eq.hpf" fallback="OFF" />
+              <div className="eq__db-row">
+                {EQ_FREQS.map((_, i) => (
+                  <BandDb key={i} i={i} />
+                ))}
+              </div>
+              <FilterReadout id="eq.lpf" fallback="OFF" />
+            </div>
+
+            <div className="eq__rack-knob eq__rack-knob--left">
+              <Knob id="eq.hpf" />
+            </div>
+
+            <div className="eq__plot eq__plot--rack">
+              <div className="eq__cols">
+                {EQ_FREQS.map((_, i) => (
+                  <EqSlider key={i} i={i} />
+                ))}
+              </div>
+            </div>
+
+            <div className="eq__rack-knob eq__rack-knob--right">
+              <Knob id="eq.lpf" />
+            </div>
+
+            <div className="eq__freqs eq__freqs--rack">
+              {EQ_FREQS.map((f, i) => (
+                <div key={f} style={{ '--c': COLORS[i] } as CSSProperties}>
+                  <b>{f}</b>
+                </div>
               ))}
             </div>
           </div>
-          <div className="eq__rack-knob eq__rack-knob--right">
-            <Knob id="eq.lpf" />
-          </div>
-        </div>
-        <div />
-        <div className="eq__freqs">
-          {EQ_FREQS.map((f, i) => (
-            <Freq key={f} f={f} i={i} />
-          ))}
         </div>
       </div>
-    </div>
-  );
-}
-
-function Freq({ f, i }: { f: string; i: number }) {
-  const v = useParam(`eq.band${i}`);
-  return (
-    <div style={{ '--c': COLORS[i] } as CSSProperties}>
-      <b>{f}</b>
-      <span>{v > 0 ? '+' : ''}{v.toFixed(1)}</span>
     </div>
   );
 }
