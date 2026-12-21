@@ -72,16 +72,28 @@ if(NECTAR_BUILD_PLUGIN)
             "${CMAKE_CURRENT_SOURCE_DIR}/src/dsp"
     )
 
+    set(NECTAR_FRONTEND_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../frontend/dist")
+    file(GLOB_RECURSE NECTAR_WEB_FILES CONFIGURE_DEPENDS "${NECTAR_FRONTEND_DIST_DIR}/*")
+    set(NECTAR_HAS_WEB_ASSETS 0)
+    if(NECTAR_WEB_FILES)
+        juce_add_binary_data(NectarWebAssets SOURCES ${NECTAR_WEB_FILES})
+        set(NECTAR_HAS_WEB_ASSETS 1)
+    endif()
+
     target_compile_definitions(Nectar
         PUBLIC
-            JUCE_WEB_BROWSER=0
+            JUCE_WEB_BROWSER=1
+            JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
             JUCE_USE_CURL=0
             JUCE_VST3_CAN_REPLACE_VST2=0
+            NECTAR_HAS_WEB_ASSETS=${NECTAR_HAS_WEB_ASSETS}
+            NECTAR_FRONTEND_DIST_DIR="${NECTAR_FRONTEND_DIST_DIR}"
     )
 
     target_link_libraries(Nectar
         PRIVATE
             juce::juce_audio_utils
+            $<$<BOOL:${NECTAR_HAS_WEB_ASSETS}>:NectarWebAssets>
         PUBLIC
             juce::juce_recommended_config_flags
             juce::juce_recommended_lto_flags
