@@ -51,16 +51,20 @@ struct Params {
 
 class DspEngine {
 public:
-    void prepare(double sampleRate, float maxDelaySec = 2.0f, float maxChorusSec = 0.2f) {
+    void prepare(double sampleRate, float maxDelaySec = 2.0f, float maxChorusSec = 0.2f, int oversamplingFactor = 2) {
         sr_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
-        overdrive_.prepare(sr_);
-        fuzz_.prepare(sr_);
+        overdrive_.prepare(sr_, oversamplingFactor);
+        fuzz_.prepare(sr_, oversamplingFactor);
+        osFactor_ = overdrive_.oversamplingFactor();
         chorus_.prepare(sr_, maxChorusSec);
         delay_.prepare(sr_, maxDelaySec);
         solstice_.prepare(sr_);
         eq_.prepare(sr_);
     }
+
+    int oversamplingFactor() const { return osFactor_; }
+    int latencySamples() const { return std::max(overdrive_.latencySamples(), fuzz_.latencySamples()); }
 
     void reset() {
         overdrive_.reset();
@@ -126,6 +130,7 @@ public:
 
 private:
     double sr_ = 48000.0;
+    int osFactor_ = 2;
 
     Overdrive overdrive_;
     Fuzz fuzz_;

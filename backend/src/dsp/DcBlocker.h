@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 
 struct DcBlocker {
     float x1 = 0.0f;
@@ -14,7 +15,8 @@ struct DcBlocker {
 
     float processSample(float x) {
         float y = x - x1 + r * y1;
-        x1 = x;
+        if (std::fabs(y) < 1e-20f) y = 0.0f;
+        x1 = std::fabs(x) < 1e-20f ? 0.0f : x;
         y1 = y;
         return y;
     }
