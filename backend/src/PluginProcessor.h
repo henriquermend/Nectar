@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <atomic>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "DspEngine.h"
 
@@ -33,7 +34,70 @@ public:
     void getStateInformation(juce::MemoryBlock& destData) override;
     void setStateInformation(const void* data, int sizeInBytes) override;
 
+    juce::AudioProcessorValueTreeState& getAPVTS() { return apvts_; }
+
+    static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+
 private:
+    struct ParamPtrs {
+        std::atomic<float>* inputGainDb = nullptr;
+        std::atomic<float>* outputGainDb = nullptr;
+        std::atomic<float>* ampSelect = nullptr;
+
+        std::atomic<float>* amp1Gain = nullptr;
+        std::atomic<float>* amp1Bass = nullptr;
+        std::atomic<float>* amp1Mid = nullptr;
+        std::atomic<float>* amp1Treble = nullptr;
+        std::atomic<float>* amp1Master = nullptr;
+
+        std::atomic<float>* amp2Gain = nullptr;
+        std::atomic<float>* amp2Mode = nullptr;
+        std::atomic<float>* amp2Bass = nullptr;
+        std::atomic<float>* amp2Mid = nullptr;
+        std::atomic<float>* amp2Treble = nullptr;
+        std::atomic<float>* amp2Master = nullptr;
+
+        std::atomic<float>* amp3Gain1 = nullptr;
+        std::atomic<float>* amp3Gain2 = nullptr;
+        std::atomic<float>* amp3Bass = nullptr;
+        std::atomic<float>* amp3Mid = nullptr;
+        std::atomic<float>* amp3Treble = nullptr;
+        std::atomic<float>* amp3Master = nullptr;
+
+        std::atomic<float>* odOn = nullptr;
+        std::atomic<float>* odGain = nullptr;
+        std::atomic<float>* odTone = nullptr;
+        std::atomic<float>* odVol = nullptr;
+
+        std::atomic<float>* fuzzOn = nullptr;
+        std::atomic<float>* fuzzDrive = nullptr;
+        std::atomic<float>* fuzzOut = nullptr;
+
+        std::atomic<float>* chorusOn = nullptr;
+        std::atomic<float>* chorusRate = nullptr;
+        std::atomic<float>* chorusDepth = nullptr;
+        std::atomic<float>* chorusWarp = nullptr;
+
+        std::atomic<float>* delayOn = nullptr;
+        std::atomic<float>* delayTime = nullptr;
+        std::atomic<float>* delaySpace = nullptr;
+        std::atomic<float>* delayRepeat = nullptr;
+
+        std::atomic<float>* solsticeOn = nullptr;
+        std::atomic<float>* solsticeBloom = nullptr;
+        std::atomic<float>* solsticeReverse = nullptr;
+        std::atomic<float>* solsticeDecay = nullptr;
+
+        std::atomic<float>* eqHpf = nullptr;
+        std::atomic<float>* eqLpf = nullptr;
+        std::array<std::atomic<float>*, 9> eqBands{};
+    };
+
+    void cacheParameterPointers();
+    void updateParamsFromAPVTS();
+
+    juce::AudioProcessorValueTreeState apvts_;
+    ParamPtrs ptrs_;
     std::array<DspEngine, 2> engines_;
     Params params_;
 
