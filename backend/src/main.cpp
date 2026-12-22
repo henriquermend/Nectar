@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdlib>
@@ -34,7 +35,17 @@ int runQuickTest() {
 void printUsage(const char* exe) {
     std::cout << "Uso:\n"
               << "  " << exe << "                       (executa teste rapido)\n"
-              << "  " << exe << " input.wav output.wav [--amp 0|1|2] [--gain 0..10] [--hpf Hz] [--lpf Hz]\n";
+              << "  " << exe << " input.wav output.wav [opcoes]\n\n"
+              << "Opcoes:\n"
+              << "  --amp 0|1|2|clean|crunch|night\n"
+              << "  --gain 0..10\n"
+              << "  --hpf Hz\n"
+              << "  --lpf Hz\n"
+              << "  --od 0..1       (Overdrive mix; > 0 ativa)\n"
+              << "  --fuzz 0..1     (Fuzz mix; > 0 ativa)\n"
+              << "  --chorus 0..1   (Chorus mix; > 0 ativa)\n"
+              << "  --delay 0..1    (Delay mix; > 0 ativa)\n"
+              << "  --reverb 0..1   (Solstice reverb mix; > 0 ativa)\n";
 }
 
 bool parseAmpArg(const std::string& val, AmpModel& model) {
@@ -44,6 +55,15 @@ bool parseAmpArg(const std::string& val, AmpModel& model) {
     if (low == "1" || low == "crunch") { model = AmpModel::Crunch; return true; }
     if (low == "2" || low == "night") { model = AmpModel::Night; return true; }
     return false;
+}
+
+bool parseFloatArg(int& i, int argc, char** argv, const char* flag, float& out) {
+    if (i + 1 >= argc) {
+        std::cerr << "Erro: " << flag << " exige um valor numerico.\n";
+        return false;
+    }
+    out = std::strtof(argv[++i], nullptr);
+    return true;
 }
 
 const char* ampName(AmpModel m) {
@@ -78,23 +98,41 @@ int main(int argc, char** argv) {
                 return 1;
             }
         } else if (arg == "--gain") {
-            if (i + 1 >= argc) {
-                std::cerr << "Erro: --gain exige um valor numerico.\n";
-                return 1;
-            }
-            p.ampGain = std::strtof(argv[++i], nullptr);
+            if (!parseFloatArg(i, argc, argv, "--gain", p.ampGain)) return 1;
         } else if (arg == "--hpf") {
-            if (i + 1 >= argc) {
-                std::cerr << "Erro: --hpf exige frequencia em Hz.\n";
-                return 1;
-            }
-            p.hpfHz = std::strtof(argv[++i], nullptr);
+            if (!parseFloatArg(i, argc, argv, "--hpf", p.hpfHz)) return 1;
         } else if (arg == "--lpf") {
-            if (i + 1 >= argc) {
-                std::cerr << "Erro: --lpf exige frequencia em Hz.\n";
-                return 1;
-            }
-            p.lpfHz = std::strtof(argv[++i], nullptr);
+            if (!parseFloatArg(i, argc, argv, "--lpf", p.lpfHz)) return 1;
+        } else if (arg == "--od") {
+            float m = 0.0f;
+            if (!parseFloatArg(i, argc, argv, "--od", m)) return 1;
+            m = std::clamp(m, 0.0f, 1.0f);
+            p.overdriveEnabled = (m > 0.0f);
+            p.overdriveMix = m;
+        } else if (arg == "--fuzz") {
+            float m = 0.0f;
+            if (!parseFloatArg(i, argc, argv, "--fuzz", m)) return 1;
+            m = std::clamp(m, 0.0f, 1.0f);
+            p.fuzzEnabled = (m > 0.0f);
+            p.fuzzMix = m;
+        } else if (arg == "--chorus") {
+            float m = 0.0f;
+            if (!parseFloatArg(i, argc, argv, "--chorus", m)) return 1;
+            m = std::clamp(m, 0.0f, 1.0f);
+            p.chorusEnabled = (m > 0.0f);
+            p.chorusMix = m;
+        } else if (arg == "--delay") {
+            float m = 0.0f;
+            if (!parseFloatArg(i, argc, argv, "--delay", m)) return 1;
+            m = std::clamp(m, 0.0f, 1.0f);
+            p.delayEnabled = (m > 0.0f);
+            p.delayMix = m;
+        } else if (arg == "--reverb") {
+            float m = 0.0f;
+            if (!parseFloatArg(i, argc, argv, "--reverb", m)) return 1;
+            m = std::clamp(m, 0.0f, 1.0f);
+            p.solsticeEnabled = (m > 0.0f);
+            p.solsticeMix = m;
         } else if (!arg.empty() && arg[0] == '-') {
             std::cerr << "Opcao desconhecida: " << arg << "\n";
             printUsage(argv[0]);
