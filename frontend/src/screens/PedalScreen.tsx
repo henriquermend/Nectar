@@ -29,7 +29,7 @@ function Pedal({ spec }: { spec: PedalSpec }) {
           <Footswitch id={`pedal.${spec.key}.on`} />
         </div>
       </div>
-      <div className="pedal__kind"><b>{spec.name}</b> · {spec.kind}</div>
+      <div className="pedal__kind">{spec.kind}</div>
     </div>
   );
 }

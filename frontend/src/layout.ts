@@ -108,31 +108,30 @@ export function getAmpCab(ampSelect: number, cabOverride?: number | null) {
 }
 
 // ── Pedais ────────────────────────────────────────────────────────
-export interface PedalSpec {
-  key: string; // usado em pedal.<key>.<param>
-  name: string;
+export type PedalSpec = {
+  key: string;
   kind: string;
   image: string;
-  accent: string; // cor de fundo (fallback se o PNG não carregar)
-  ink: string; // cor dos rótulos
+  accent: string;
+  ink: string;
   led: string;
   knobs: { param: string; label: string }[];
-}
+};
 
 export const PRE_PEDALS: PedalSpec[] = [
-  { key: 'coconut', name: 'Coconut', kind: 'Compressor', image: 'pedal-coconut.png', accent: '#a9d3e8', ink: '#1f4f73', led: '#5b86ff',
+  { key: 'coconut', kind: 'Compressor', image: 'pedal-coconut.png', accent: '#a9d3e8', ink: '#1f4f73', led: '#5b86ff',
     knobs: [{ param: 'comp', label: 'COMP' }, { param: 'blend', label: 'BLEND' }, { param: 'level', label: 'LEVEL' }] },
-  { key: 'yuzu', name: 'Yuzu', kind: 'Overdrive leve', image: 'pedal-yuzu.png', accent: '#f5cc66', ink: '#7a4f00', led: '#ff9d2e',
+  { key: 'yuzu', kind: 'Overdrive', image: 'pedal-yuzu.png', accent: '#f5cc66', ink: '#7a4f00', led: '#ff9d2e',
     knobs: [{ param: 'gain', label: 'GAIN' }, { param: 'tone', label: 'TONE' }, { param: 'vol', label: 'VOL' }] },
-  { key: 'dragonfruit', name: 'Dragon Fruit', kind: 'Drive / Fuzz', image: 'pedal-dragonfruit.png', accent: '#ef8fae', ink: '#7b1f42', led: '#ff3d66',
+  { key: 'dragonfruit', kind: 'Drive / Fuzz', image: 'pedal-dragonfruit.png', accent: '#ef8fae', ink: '#7b1f42', led: '#ff3d66',
     knobs: [{ param: 'drive', label: 'DRIVE' }, { param: 'clarity', label: 'CLARITY' }, { param: 'out', label: 'OUT' }] },
 ];
 
 export const POST_PEDALS: PedalSpec[] = [
-  { key: 'cassette', name: 'Cassette', kind: 'Chorus / Vibrato Lo-Fi', image: 'pedal-cassette.png', accent: '#bda6e0', ink: '#43286d', led: '#b383ff',
+  { key: 'cassette', kind: 'Chorus / Vibrato', image: 'pedal-cassette.png', accent: '#bda6e0', ink: '#43286d', led: '#b383ff',
     knobs: [{ param: 'rate', label: 'RATE' }, { param: 'depth', label: 'DEPTH' }, { param: 'warp', label: 'WARP' }] },
-  { key: 'solstice', name: 'Solstice', kind: 'Swell / Reverse', image: 'pedal-capo.png', accent: '#e58a5a', ink: '#6e2d0f', led: '#ffa42e',
+  { key: 'solstice', kind: 'Swell / Reverse', image: 'pedal-capo.png', accent: '#e58a5a', ink: '#6e2d0f', led: '#ffa42e',
     knobs: [{ param: 'bloom', label: 'BLOOM' }, { param: 'reverse', label: 'REVERSE' }, { param: 'decay', label: 'DECAY' }] },
-  { key: '2am', name: '2AM', kind: 'Delay / Reverb', image: 'pedal-2am.png', accent: '#4b4b8f', ink: '#d7d9ff', led: '#8f8bff',
+  { key: '2am', kind: 'Delay / Reverb', image: 'pedal-2am.png', accent: '#4b4b8f', ink: '#d7d9ff', led: '#8f8bff',
     knobs: [{ param: 'time', label: 'TIME' }, { param: 'space', label: 'SPACE' }, { param: 'repeat', label: 'REPEAT' }] },
 ];
