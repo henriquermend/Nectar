@@ -4,6 +4,13 @@
 #include "BinaryData.h"
 #endif
 
+namespace {
+juce::String escapeJsString(const char* s) {
+    if (s == nullptr) return {};
+    return juce::String::fromUTF8(s).replace("\\", "\\\\").replace("'", "\\'");
+}
+} // namespace
+
 NectarAudioProcessorEditor::NectarAudioProcessorEditor(NectarAudioProcessor& processor)
     : AudioProcessorEditor(&processor), processorRef_(processor) {
     auto& apvts = processorRef_.getAPVTS();
@@ -89,6 +96,36 @@ void NectarAudioProcessorEditor::timerCallback() {
             pushParamToUI(slot->id, val);
         }
     }
+
+    auto& apvts = processorRef_.getAPVTS();
+    auto* tunerOnParam = apvts.getRawParameterValue("tuner.on");
+    const bool tunerActive = tunerOnParam != nullptr && tunerOnParam->load(std::memory_order_relaxed) > 0.5f;
+
+    if (!tunerActive) {
+        if (wasTunerActive_) {
+            wasTunerActive_ = false;
+            webView_->evaluateJavascript(
+                "window.nectar?.setTunerFromHost?.({hasSignal:false,locked:false,hz:0,cents:0,midiNote:-1,note:'--',octave:0});");
+        }
+        return;
+    }
+
+    wasTunerActive_ = true;
+    const TunerSnapshot snap = processorRef_.getTunerSnapshot();
+    const juce::String noteEscaped = escapeJsString(snap.note.data());
+
+    const juce::String js =
+        "window.nectar?.setTunerFromHost?.({"
+        "hasSignal:" + juce::String(snap.hasSignal ? "true" : "false") + ","
+        "locked:" + juce::String(snap.locked ? "true" : "false") + ","
+        "hz:" + juce::String(snap.hz, 2) + ","
+        "cents:" + juce::String(snap.cents, 2) + ","
+        "midiNote:" + juce::String(snap.midiNote) + ","
+        "note:'" + noteEscaped + "',"
+        "octave:" + juce::String(snap.octave) +
+        "});";
+
+    webView_->evaluateJavascript(js);
 }
 
 void NectarAudioProcessorEditor::handleParamFromUI(const juce::var& payload) {

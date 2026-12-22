@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { onParamChange } from './bridge';
 import { POST_PEDALS, PRE_PEDALS, type Screen } from './layout';
 import { setParam } from './store';
 import { BottomBar } from './components/BottomBar';
 import { SaveAsDialog, SettingsDialog } from './components/Modal';
+import { TunerModal } from './components/TunerModal';
 import { NavBar, TopBar } from './components/TopBar';
 import { AmpScreen } from './screens/AmpScreen';
 import { CabScreen } from './screens/CabScreen';
@@ -24,10 +26,24 @@ function useFit() {
   return s;
 }
 
+function notifyParam(id: string, value: number) {
+  try {
+    setParam(id, value);
+  } catch {
+    onParamChange(id, value);
+  }
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>('amp');
-  const [modal, setModal] = useState<'saveas' | 'settings' | null>(null);
+  const [modal, setModal] = useState<'saveas' | 'settings' | 'tuner' | null>(null);
   const scale = useFit();
+
+  const closeTuner = () => {
+    notifyParam('tuner.on', 0);
+    notifyParam('tuner.mute', 0);
+    setModal(null);
+  };
 
   return (
     <div className="viewport" onContextMenu={(e) => e.preventDefault()}>
@@ -47,10 +63,13 @@ export default function App() {
           <BottomBar
             onPickAmp={(i) => setParam('amp.select', i)}
             onSettings={() => setModal('settings')}
+            onTuner={() => setModal('tuner')}
+            tunerOpen={modal === 'tuner'}
           />
 
           {modal === 'saveas' && <SaveAsDialog onClose={() => setModal(null)} />}
           {modal === 'settings' && <SettingsDialog onClose={() => setModal(null)} />}
+          {modal === 'tuner' && <TunerModal onClose={closeTuner} />}
         </div>
       </div>
     </div>

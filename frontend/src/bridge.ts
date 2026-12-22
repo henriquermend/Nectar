@@ -3,6 +3,7 @@
  *
  * UI -> host:  onParamChange(paramId, value)    (chamada a cada movimento de controle)
  * host -> UI:  setParamFromHost(paramId, value) (também em window.nectar.setParamFromHost)
+ * host -> UI:  setTunerFromHost(payload)        (também em window.nectar.setTunerFromHost)
  *
  * Os valores são sempre os "reais" do parâmetro (dB, 0..10, 0/1...), conforme src/params.ts.
  */
@@ -11,7 +12,20 @@ export type ParamListener = (paramId: string, value: number) => void;
 export type ParamMessage = { type: 'param'; id: string; value: number };
 export type Transport = (msg: ParamMessage) => void;
 
+export type TunerPayload = {
+  hasSignal: boolean;
+  locked: boolean;
+  hz: number;
+  cents: number;
+  midiNote: number;
+  note: string;
+  octave: number;
+};
+
+export type TunerListener = (payload: TunerPayload) => void;
+
 const hostListeners = new Set<ParamListener>();
+const tunerListeners = new Set<TunerListener>();
 let transport: Transport | null = null;
 let stateGetter: (() => Record<string, number>) | null = null;
 let logging = true;
@@ -59,6 +73,12 @@ export function setParamFromHost(paramId: string, value: number) {
   window.dispatchEvent(new CustomEvent('nectar:param-from-host', { detail: { paramId, value } }));
 }
 
+/** O host chama isto a ~30 Hz com a leitura do afinador. */
+export function setTunerFromHost(payload: TunerPayload) {
+  tunerListeners.forEach((l) => l(payload));
+  window.dispatchEvent(new CustomEvent('nectar:tuner-from-host', { detail: payload }));
+}
+
 /** Usado internamente pelo store para receber mudanças do host. */
 export function subscribeHost(l: ParamListener) {
   hostListeners.add(l);
@@ -67,10 +87,19 @@ export function subscribeHost(l: ParamListener) {
   };
 }
 
+/** Usado pelo componente do afinador para receber leituras do host. */
+export function subscribeTuner(l: TunerListener) {
+  tunerListeners.add(l);
+  return () => {
+    tunerListeners.delete(l);
+  };
+}
+
 // Acesso global para o host:  window.nectar.setParamFromHost('amp1.gain', 7)
 (window as any).nectar = {
   onParamChange,
   setParamFromHost,
+  setTunerFromHost,
   setTransport,
   getState: () => (stateGetter ? stateGetter() : {}),
 };

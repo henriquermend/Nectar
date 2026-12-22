@@ -54,6 +54,7 @@ private:
     std::vector<std::unique_ptr<ParamSyncSlot>> slots_;
     std::unordered_map<juce::String, ParamSyncSlot*> slotById_;
     std::unique_ptr<NectarWebView> webView_;
+    bool wasTunerActive_ = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NectarAudioProcessorEditor)
 };

@@ -3,13 +3,14 @@
 #include <array>
 #include <cmath>
 
-#include "AmpHead.h"
-#include "Chorus.h"
-#include "Delay.h"
-#include "Eq.h"
-#include "Fuzz.h"
-#include "Overdrive.h"
-#include "Reverb.h"
+#include "dsp/AmpHead.h"
+#include "dsp/Chorus.h"
+#include "dsp/Delay.h"
+#include "dsp/Eq.h"
+#include "dsp/Fuzz.h"
+#include "dsp/Overdrive.h"
+#include "dsp/Reverb.h"
+#include "dsp/Tuner.h"
 
 struct Params {
     float inputGain = 1.0f;
@@ -17,7 +18,10 @@ struct Params {
     float mix = 1.0f;
     bool bypass = false;
 
-    // Estágios de ganho
+    bool tunerEnabled = false;
+    bool tunerMute = false;
+    float tunerReferenceA4 = 440.0f;
+
     bool overdriveEnabled = false;
     float drive = 2.5f;
     float tone = 0.25f;
@@ -27,7 +31,6 @@ struct Params {
     float fuzzGain = 8.0f;
     float fuzzMix = 1.0f;
 
-    // Cabeçote (Clean / Crunch / Night)
     bool ampEnabled = true;
     AmpModel ampModel = AmpModel::Clean;
     float ampGain = 5.0f;
@@ -38,7 +41,6 @@ struct Params {
     float ampTreble = 5.0f;
     float ampMaster = 5.0f;
 
-    // Modulação, tempo e ambiência
     bool chorusEnabled = false;
     float chorusRateHz = 0.8f;
     float chorusDepthMs = 4.0f;
@@ -55,9 +57,8 @@ struct Params {
     float solsticeDamping = 0.35f;
     float solsticeMix = 0.25f;
 
-    // Filtros e EQ (reservado para próxima etapa)
-    float hpfHz = 0.0f;     // <= 0 significa OFF
-    float lpfHz = 0.0f;     // <= 0 significa OFF
+    float hpfHz = 0.0f;
+    float lpfHz = 0.0f;
     std::array<float, 9> eqDb{};
 };
 
@@ -66,6 +67,7 @@ public:
     void prepare(double sampleRate, float maxDelaySec = 2.0f, float maxChorusSec = 0.2f, int oversamplingFactor = 2) {
         sr_ = sampleRate > 0.0 ? sampleRate : 48000.0;
 
+        tuner_.prepare(sr_, 2048);
         overdrive_.prepare(sr_, oversamplingFactor);
         fuzz_.prepare(sr_, oversamplingFactor);
         amp_.prepare(sr_, oversamplingFactor);
@@ -75,7 +77,7 @@ public:
         solstice_.prepare(sr_);
         eq_.prepare(sr_);
 
-        switchFadeTotal_ = std::max(1, static_cast<int>(sr_ * 0.005)); // crossfade curto de 5 ms
+        switchFadeTotal_ = std::max(1, static_cast<int>(sr_ * 0.005));
         switchFadeRemaining_ = 0;
         prevAmpOut_ = 0.0f;
     }
@@ -84,6 +86,8 @@ public:
     int latencySamples() const {
         return std::max({overdrive_.latencySamples(), fuzz_.latencySamples(), amp_.latencySamples()});
     }
+
+    TunerReading tunerReading() const { return tuner_.reading(); }
 
     void setAmpModel(AmpModel model) {
         if (amp_.model() == model) return;
@@ -95,6 +99,7 @@ public:
     AmpModel ampModel() const { return amp_.model(); }
 
     void reset() {
+        tuner_.reset();
         overdrive_.reset();
         fuzz_.reset();
         amp_.reset();
@@ -111,7 +116,11 @@ public:
 
         float s = x * p.inputGain;
 
-        // 1. Ganho / saturação
+        if (p.tunerEnabled) {
+            tuner_.referenceA4 = p.tunerReferenceA4;
+            tuner_.pushSample(s);
+        }
+
         if (p.overdriveEnabled) {
             overdrive_.drive = p.drive;
             overdrive_.tone = p.tone;
@@ -125,7 +134,6 @@ public:
             s = fuzz_.processSample(s);
         }
 
-        // 2. Cabeçote ativo (com crossfade curto anti-clique na troca)
         if (p.ampEnabled) {
             if (p.ampModel != amp_.model()) {
                 setAmpModel(p.ampModel);
@@ -150,7 +158,6 @@ public:
             prevAmpOut_ = s;
         }
 
-        // 3. Modulação e tempo
         if (p.chorusEnabled) {
             chorus_.rateHz = p.chorusRateHz;
             chorus_.depthMs = p.chorusDepthMs;
@@ -166,7 +173,6 @@ public:
             s = delay_.processSample(s);
         }
 
-        // 3. Ambiência (Solstice)
         if (p.solsticeEnabled) {
             solstice_.decay = p.solsticeDecay;
             solstice_.damping = p.solsticeDamping;
@@ -174,11 +180,14 @@ public:
             s = solstice_.processSample(s);
         }
 
-        // 4. Filtros e EQ
         eq_.hpfHz = p.hpfHz;
         eq_.lpfHz = p.lpfHz;
         eq_.bandDb = p.eqDb;
         s = eq_.processSample(s) * p.outputGain;
+
+        if (p.tunerEnabled && p.tunerMute) {
+            return 0.0f;
+        }
 
         const float m = std::clamp(p.mix, 0.0f, 1.0f);
         return x * (1.0f - m) + s * m;
@@ -188,6 +197,7 @@ private:
     double sr_ = 48000.0;
     int osFactor_ = 2;
 
+    Tuner tuner_;
     Overdrive overdrive_;
     Fuzz fuzz_;
     AmpHead amp_;

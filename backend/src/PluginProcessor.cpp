@@ -45,6 +45,15 @@ inline void setSmoothTarget(juce::SmoothedValue<float>& sv, float target, bool s
     }
 }
 
+uint32_t packNoteName(const char* name) {
+    uint32_t packed = 0;
+    if (!name) return packed;
+    for (int i = 0; i < 3 && name[i] != '\0'; ++i) {
+        packed |= static_cast<uint8_t>(name[i]) << (i * 8);
+    }
+    return packed;
+}
+
 } // namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout NectarAudioProcessor::createParameterLayout() {
@@ -59,6 +68,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout NectarAudioProcessor::create
     params.push_back(makeFloatParam("doubler.time", "Doubler", 0.0f, 20.0f, 6.0f, 0.01f));
     params.push_back(makeFloatParam("output.gain", "Output", -24.0f, 12.0f, 0.0f, 0.1f));
     params.push_back(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"amp.select", 1}, "Amp", 0, 2, 0));
+
+    // Afinador cromático
+    params.push_back(makeSwitch("tuner.on", "Tuner", false));
+    params.push_back(makeSwitch("tuner.mute", "Tuner Mute", false));
+    params.push_back(makeFloatParam("tuner.ref", "Tuner Ref A4", 415.0f, 466.0f, 440.0f, 0.1f));
 
     // Amps
     params.push_back(makeKnob10("amp1.gain", "Amp 1 Gain"));
@@ -141,6 +155,37 @@ NectarAudioProcessor::NectarAudioProcessor()
                          .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts_(*this, nullptr, "NECTAR_PARAMS", createParameterLayout()) {
     cacheParameterPointers();
+    tunerNotePacked_.store(packNoteName("--"), std::memory_order_relaxed);
+}
+
+TunerSnapshot NectarAudioProcessor::getTunerSnapshot() const {
+    TunerSnapshot snap{};
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        const uint32_t seq1 = tunerSeq_.load(std::memory_order_acquire);
+        if (seq1 & 1u) continue;
+
+        snap.hasSignal = tunerHasSignal_.load(std::memory_order_relaxed) != 0;
+        snap.locked = tunerLocked_.load(std::memory_order_relaxed) != 0;
+        snap.midiNote = tunerMidiNote_.load(std::memory_order_relaxed);
+        snap.octave = tunerOctave_.load(std::memory_order_relaxed);
+        snap.hz = tunerHz_.load(std::memory_order_relaxed);
+        snap.cents = tunerCents_.load(std::memory_order_relaxed);
+        const uint32_t packed = tunerNotePacked_.load(std::memory_order_relaxed);
+
+        const uint32_t seq2 = tunerSeq_.load(std::memory_order_acquire);
+        if (seq1 == seq2 && !(seq2 & 1u)) {
+            snap.note[0] = static_cast<char>((packed >> 0) & 0xffu);
+            snap.note[1] = static_cast<char>((packed >> 8) & 0xffu);
+            snap.note[2] = static_cast<char>((packed >> 16) & 0xffu);
+            snap.note[3] = '\0';
+            if (snap.note[0] == '\0') {
+                snap.note[0] = '-';
+                snap.note[1] = '-';
+            }
+            return snap;
+        }
+    }
+    return snap;
 }
 
 void NectarAudioProcessor::cacheParameterPointers() {
@@ -149,6 +194,9 @@ void NectarAudioProcessor::cacheParameterPointers() {
     ptrs_.inputGainDb = raw("input.gain");
     ptrs_.outputGainDb = raw("output.gain");
     ptrs_.ampSelect = raw("amp.select");
+    ptrs_.tunerOn = raw("tuner.on");
+    ptrs_.tunerMute = raw("tuner.mute");
+    ptrs_.tunerRefA4 = raw("tuner.ref");
 
     ptrs_.amp1Gain = raw("amp1.gain");
     ptrs_.amp1Bass = raw("amp1.bass");
@@ -208,6 +256,10 @@ void NectarAudioProcessor::updateTargetsFromAPVTS(bool snapToTarget) {
 
     setSmoothTarget(smooth_.inputGain, dbToLinear(load(ptrs_.inputGainDb, 0.0f)), snapToTarget);
     setSmoothTarget(smooth_.outputGain, dbToLinear(load(ptrs_.outputGainDb, 0.0f)), snapToTarget);
+
+    params_.tunerEnabled = load(ptrs_.tunerOn, 0.0f) > 0.5f;
+    params_.tunerMute = load(ptrs_.tunerMute, 0.0f) > 0.5f;
+    params_.tunerReferenceA4 = load(ptrs_.tunerRefA4, 440.0f);
 
     const int ampIdx = static_cast<int>(std::lround(load(ptrs_.ampSelect, 0.0f)));
     params_.ampModel = ampModelFromIndex(ampIdx);
@@ -373,6 +425,22 @@ void NectarAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             const float outSample = engines_[static_cast<size_t>(ch)].processSample(inSample, params_);
             channelData[i] = sanitizeSample(outSample);
         }
+    }
+
+    if (activeChannels > 0) {
+        const TunerReading tr = engines_[0].tunerReading();
+        const uint32_t seq = tunerSeq_.load(std::memory_order_relaxed);
+        tunerSeq_.store(seq + 1u, std::memory_order_release);
+
+        tunerHasSignal_.store(tr.hasSignal ? 1 : 0, std::memory_order_relaxed);
+        tunerLocked_.store(tr.locked ? 1 : 0, std::memory_order_relaxed);
+        tunerMidiNote_.store(tr.midiNote, std::memory_order_relaxed);
+        tunerOctave_.store(tr.octave, std::memory_order_relaxed);
+        tunerHz_.store(tr.frequencyHz, std::memory_order_relaxed);
+        tunerCents_.store(tr.cents, std::memory_order_relaxed);
+        tunerNotePacked_.store(packNoteName(tr.noteName), std::memory_order_relaxed);
+
+        tunerSeq_.store(seq + 2u, std::memory_order_release);
     }
 }
 

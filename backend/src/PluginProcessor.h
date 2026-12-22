@@ -1,8 +1,19 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "DspEngine.h"
+
+struct TunerSnapshot {
+    bool hasSignal = false;
+    bool locked = false;
+    int midiNote = -1;
+    int octave = 0;
+    float hz = 0.0f;
+    float cents = 0.0f;
+    std::array<char, 4> note{'-', '-', '\0', '\0'};
+};
 
 class NectarAudioProcessor final : public juce::AudioProcessor {
 public:
@@ -18,7 +29,11 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
+   #ifdef JucePlugin_Name
     const juce::String getName() const override { return JucePlugin_Name; }
+#else
+    const juce::String getName() const override { return "Nectar"; }
+#endif
 
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
@@ -35,6 +50,7 @@ public:
     void setStateInformation(const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState& getAPVTS() { return apvts_; }
+    TunerSnapshot getTunerSnapshot() const;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -43,6 +59,10 @@ private:
         std::atomic<float>* inputGainDb = nullptr;
         std::atomic<float>* outputGainDb = nullptr;
         std::atomic<float>* ampSelect = nullptr;
+
+        std::atomic<float>* tunerOn = nullptr;
+        std::atomic<float>* tunerMute = nullptr;
+        std::atomic<float>* tunerRefA4 = nullptr;
 
         std::atomic<float>* amp1Gain = nullptr;
         std::atomic<float>* amp1Bass = nullptr;
@@ -129,6 +149,15 @@ private:
     SmoothedParams smooth_;
     std::array<DspEngine, 2> engines_;
     Params params_;
+
+    std::atomic<uint32_t> tunerSeq_{0};
+    std::atomic<int> tunerHasSignal_{0};
+    std::atomic<int> tunerLocked_{0};
+    std::atomic<int> tunerMidiNote_{-1};
+    std::atomic<int> tunerOctave_{0};
+    std::atomic<float> tunerHz_{0.0f};
+    std::atomic<float> tunerCents_{0.0f};
+    std::atomic<uint32_t> tunerNotePacked_{0};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(NectarAudioProcessor)
 };

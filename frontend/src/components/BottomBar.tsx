@@ -1,4 +1,5 @@
 import { useRef, type CSSProperties, type PointerEvent } from 'react';
+import { onParamChange } from '../bridge';
 import { PARAMS } from '../params';
 import { getParam, resetParam, setParam, useParam } from '../store';
 import { AMPS } from '../layout';
@@ -6,7 +7,6 @@ import { IconBolt, IconDrop, IconLogo, IconMoon, IconPlay, IconStop } from './Ic
 
 const AMP_ICONS = { drop: <IconDrop />, bolt: <IconBolt />, moon: <IconMoon /> };
 
-/** BPM arrastável na vertical (Shift = fino), duplo clique = 120. */
 function BpmField() {
   const bpm = useParam('tempo.bpm');
   const d = useRef<{ y: number; v: number } | null>(null);
@@ -35,9 +35,18 @@ function BpmField() {
   );
 }
 
-export function BottomBar({ onPickAmp, onSettings }: { onPickAmp: (i: number) => void; onSettings: () => void }) {
+export function BottomBar({
+  onPickAmp,
+  onSettings,
+  onTuner,
+  tunerOpen = false,
+}: {
+  onPickAmp: (i: number) => void;
+  onSettings: () => void;
+  onTuner: () => void;
+  tunerOpen?: boolean;
+}) {
   const amp = Math.round(useParam('amp.select'));
-  const midi = useParam('midi.on') > 0.5;
   const metro = useParam('metronome.on') > 0.5;
   const bpm = useParam('tempo.bpm');
   const taps = useRef<number[]>([]);
@@ -51,17 +60,36 @@ export function BottomBar({ onPickAmp, onSettings }: { onPickAmp: (i: number) =>
     if (t.length >= 2) setParam('tempo.bpm', 60000 / ((t[t.length - 1] - t[0]) / (t.length - 1)));
   };
 
+  const handleOpenTuner = () => {
+    try {
+      setParam('tuner.on', 1);
+    } catch {
+      onParamChange('tuner.on', 1);
+    }
+    onTuner();
+  };
+
   return (
     <footer className="bottombar">
       <div className="bb-left">
-        <button className={`bb-item${midi ? ' is-on' : ''}`} onClick={() => setParam('midi.on', midi ? 0 : 1)} aria-pressed={midi}>
-          <i className="bb-dot" />MIDI
+        <button
+          type="button"
+          className={`bb-item${tunerOpen ? ' is-on' : ''}`}
+          onClick={handleOpenTuner}
+          aria-pressed={tunerOpen}
+          title="Afinador cromático"
+        >
+          <i className="bb-dot" />TUNER
         </button>
         <span className="bb-sep" />
         <button className="bb-item" onClick={tap} title="Tap tempo">TAP</button>
         <BpmField />
         <span className="bb-sep" />
-        <button className={`bb-item${metro ? ' is-on' : ''}`} onClick={() => setParam('metronome.on', metro ? 0 : 1)} aria-pressed={metro}>
+        <button
+          className={`bb-item${metro ? ' is-on' : ''}`}
+          onClick={() => setParam('metronome.on', metro ? 0 : 1)}
+          aria-pressed={metro}
+        >
           METRONOME
           <span className="bb-play">{metro ? <IconStop /> : <IconPlay />}</span>
           {metro && <i key={bpm.toFixed(0)} className="bb-beat" style={{ '--beat': `${60 / bpm}s` } as CSSProperties} />}
