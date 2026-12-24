@@ -36,6 +36,26 @@ NectarAudioProcessorEditor::NectarAudioProcessorEditor(NectarAudioProcessor& pro
         .withEventListener("nectar-param", [this](const juce::var& payload) {
             handleParamFromUI(payload);
         })
+        .withEventListener("nectar-window", [this](const juce::var& payload) {
+            auto* obj = payload.getDynamicObject();
+            if (obj == nullptr) return;
+            const juce::String action = obj->getProperty("action").toString();
+
+            juce::Component::SafePointer<NectarAudioProcessorEditor> safeThis(this);
+            juce::MessageManager::callAsync([safeThis, action]() {
+                if (safeThis == nullptr) return;
+                auto* win = dynamic_cast<juce::ResizableWindow*>(safeThis->getTopLevelComponent());
+                if (win == nullptr) return;
+
+                if (action == "minimize") {
+                    win->setMinimised(true);
+                } else if (action == "toggle-fullscreen" || action == "maximize") {
+                    win->setFullScreen(!win->isFullScreen());
+                    safeThis->resized();
+                    safeThis->repaint();
+                }
+            });
+        })
         .withResourceProvider([this](const juce::String& url) {
             return getWebResource(url);
         });

@@ -98,7 +98,6 @@ export function TopBar({ onSaveAs }: { onSaveAs: () => void }) {
         <TbKnob id="input.gain" label="INPUT" />
         <span className="tb-sep" />
         <TbKnob id="gate.threshold" label="GATE" toggleId="gate.on" />
-        <TbKnob id="transpose" label="TRANSPOSE" />
       </div>
 
       <div className="tb-center">
@@ -114,7 +113,7 @@ export function TopBar({ onSaveAs }: { onSaveAs: () => void }) {
       </div>
 
       <div className="tb-group tb-right">
-        <TbKnob id="doubler.time" label="DOUBLER" toggleId="doubler.on" dimWhenOff />
+        <TbKnob id="transpose" label="TRANSPOSE" />
         <span className="tb-sep" />
         <TbKnob id="output.gain" label="OUTPUT" />
       </div>

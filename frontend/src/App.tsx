@@ -14,14 +14,27 @@ import { PedalScreen } from './screens/PedalScreen';
 // Tamanho lógico do plugin; a UI inteira escala para caber na janela.
 const W = 1100;
 const H = 700;
-const fit = () => Math.max(0.3, Math.min(window.innerWidth / W, window.innerHeight / H, 2.5));
+
+function computeFit() {
+  const vv = window.visualViewport;
+  const vw = vv ? vv.width : document.documentElement.clientWidth || window.innerWidth;
+  const vh = vv ? vv.height : document.documentElement.clientHeight || window.innerHeight;
+  return Math.max(0.3, Math.min(vw / W, vh / H, 2.5));
+}
 
 function useFit() {
-  const [s, setS] = useState(fit);
+  const [s, setS] = useState(computeFit);
   useEffect(() => {
-    const h = () => setS(fit());
-    window.addEventListener('resize', h);
-    return () => window.removeEventListener('resize', h);
+    const update = () => setS(computeFit());
+    update();
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    document.addEventListener('fullscreenchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.visualViewport?.removeEventListener('resize', update);
+      document.removeEventListener('fullscreenchange', update);
+    };
   }, []);
   return s;
 }
